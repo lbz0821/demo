@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>配电网大馈线电气拓扑单线图 - ELK布局引擎演示</title>
+<script src="https://cdn.jsdelivr.net/npm/elkjs@0.8.2/lib/elk.bundled.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f0f4f8;
+    color: #1a2b42;
+    min-height: 100vh;
+  }
+  .header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%);
+    color: white;
+    padding: 16px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .header h1 { font-size: 20px; font-weight: 600; }
+  .header p { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+  .container {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 16px;
+    padding: 16px;
+    height: calc(100vh - 70px);
+  }
+  .panel {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-title {
+    padding: 12px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-body {
+    padding: 12px 16px;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .data-section {
+    margin-bottom: 14px;
+  }
+  .data-section h3 {
+    font-size: 13px;
+    color: #475569;
+    margin-bottom: 8px;
+    padding-left: 8px;
+    border-left: 3px solid #3b82f6;
+  }
+  .data-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .data-card code {
+    background: #e0e7ff;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: #3730a3;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    border-radius: 6px;
+    padding: 10px;
+    text-align: center;
+    border: 1px solid #bfdbfe;
+  }
+  .stat-card.green { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-color: #a7f3d0; }
+  .stat-card.orange { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-color: #fed7aa; }
+  .stat-card.purple { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); border-color: #ddd6fe; }
+  .stat-num { font-size: 20px; font-weight: 700; color: #1e40af; }
+  .stat-card.green .stat-num { color: #047857; }
+  .stat-card.orange .stat-num { color: #c2410c; }
+  .stat-card.purple .stat-num { color: #6d28d9; }
+  .stat-label { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: white;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(59,130,246,0.4); }
+  .btn-secondary {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+  }
+  .btn-secondary:hover { background: #e2e8f0; }
+  .legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: #f8fafc;
+    border-radius: 4px;
+  }
+  .legend-icon {
+    width: 18px; height: 18px;
+    flex-shrink: 0;
+  }
+  .canvas-wrap {
+    position: relative;
+    flex: 1;
+    overflow: auto;
+    background: #fafbfc;
+    background-image:
+      linear-gradient(#e5e7eb 1px, transparent 1px),
+      linear-gradient(90deg, #e5e7eb 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  #diagramCanvas {
+    display: block;
+    margin: 0 auto;
+  }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    align-items: center;
+  }
+  .zoom-info {
+    font-size: 12px;
+    color: #64748b;
+    margin-left: auto;
+  }
+  .loading {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 14px;
+    color: #64748b;
+    background: rgba(255,255,255,0.9);
+    padding: 20px 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid #cbd5e1;
+    border-top-color: #3b82f6;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  select {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 12px;
+    background: white;
+  }
+  .info-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #e0f2fe;
+    color: #075985;
+    border-radius: 10px;
+    font-size: 10px;
+    margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚡ 配电网大馈线电气拓扑单线图布局系统</h1>
+  <p>基于 ELK (Eclipse Layout Kernel) 分层布局引擎 · 包含配电站房站内设备可视化</p>
+</div>
+
+<div class="container">
+  <!-- 左侧面板 -->
+  <div class="panel">
+    <div class="panel-title">
+      <span>📊 拓扑数据与控制</span>
+      <span class="info-tag">ELK Layered</span>
+    </div>
+    <div class="panel-body">
+      <div class="data-section">
+        <h3>选择示例数据</h3>
+        <select id="sampleSelect" style="width:100%;padding:8px;">
+          <option value="full">完整大馈线系统（含3个配电站房）</option>
+          <option value="medium">中型馈线系统（含2个配电站房）</option>
+          <option value="small">简化馈线系统（含1个配电站房）</option>
+        </select>
+      </div>
+
+      <div class="data-section">
+        <h3>布局算法参数</h3>
+        <div class="data-card">
+          算法：<code>elk.algorithm = 'layered'</code><br>
+          方向：<code>RIGHT</code>（从左向右）<br>
+          节点间距：<code>60</code>px<br>
+          层级间距：<code>100</code>px<br>
+          交叉最小化：<code>LAYER_SWEEP</code><br>
+          节点放置：<code>BRANDES_KOEPF</code><br>
+          边路由：<code>ORTHOGONAL</code>
+        </div>
+      </div>
+
+      <div class="data-section">
+        <h3>拓扑统计</h3>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-num" id="statStations">0</div>
+            <div class="stat-label">配电站房</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-num" id="statSwitches">0</div>
+            <div class="stat-label">开关设备</div>
+          </div>
+          <div class="stat-card orange">
+            <div class="stat-num" id="statTransformers">0</div>
+            <div class="stat-label">变压器</div>
+          </div>
+          <div class="stat-card purple">
+            <div class="stat-num" id="statNodes">0</div>
+            <div class="stat-label">总节点数</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="data-section">
+        <h3>操作</h3>
+        <div class="btn-group">
+          <button class="btn-primary" onclick="runLayout()">🔄 重新布局</button>
+          <button class="btn-secondary" onclick="zoomIn()">➕ 放大</button>
+          <button class="btn-secondary" onclick="zoomOut()">➖ 缩小</button>
+          <button class="btn-secondary" onclick="resetView()">⟲ 复位</button>
+        </div>
+      </div>
+
+      <div class="data-section">
+        <h3>图例说明</h3>
+        <div class="legend">
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/><text x="12" y="15" text-anchor="middle" font-size="8" fill="#1e40af" font-weight="bold">源</text></svg>
+            <span>电源点</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><text x="12" y="14" text-anchor="middle" font-size="5" fill="#92400e">站房</text></svg>
+            <span>配电站房</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="white" stroke="#059669" stroke-width="1.5"/><line x1="5" y1="12" x2="19" y2="12" stroke="#059669" stroke-width="1.5"/></svg>
+            <span>断路器CB</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke="#0891b2" stroke-width="1.5"/><line x1="8" y1="7" x2="8" y2="17" stroke="#0891b2" stroke-width="1.5"/></svg>
+            <span>隔离开关DS</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5" fill="none" stroke="#7c3aed" stroke-width="1.3"/><circle cx="16" cy="12" r="5" fill="none" stroke="#7c3aed" stroke-width="1.3"/></svg>
+            <span>变压器TR</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="10" rx="2" fill="#fee2e2" stroke="#dc2626" stroke-width="1.3"/><text x="12" y="14" text-anchor="middle" font-size="7" fill="#991b1b" font-weight="bold">F</text></svg>
+            <span>熔断器FU</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="8" rx="1" fill="#dcfce7" stroke="#16a34a" stroke-width="1.3"/><text x="12" y="14" text-anchor="middle" font-size="7" fill="#166534" font-weight="bold">M</text></svg>
+            <span>母线BUS</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fce7f3" stroke="#db2777" stroke-width="1.3"/><text x="12" y="14" text-anchor="middle" font-size="7" fill="#9d174d" font-weight="bold">L</text></svg>
+            <span>线路/负载</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="#f59e0b"/></svg>
+            <span>连接节点</span>
+          </div>
+          <div class="legend-item">
+            <svg class="legend-icon" viewBox="0 0 24 24"><line x1="2" y1="12" x2="22" y2="12" stroke="#334155" stroke-width="2"/></svg>
+            <span>电力线路</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧画布 -->
+  <div class="panel">
+    <div class="toolbar">
+      <span style="font-size:13px;font-weight:600;color:#334155;">📐 单线图布局结果</span>
+      <div style="margin-left:12px;font-size:11px;color:#64748b;" id="layoutStatus">等待布局...</div>
+      <div class="zoom-info">缩放: <span id="zoomLevel">100</span>%</div>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <svg id="diagramCanvas" width="1800" height="1400"></svg>
+      <div class="loading" id="loading" style="display:none;">
+        <span class="spinner"></span>ELK布局计算中...
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================
+// 配电网单线图数据定义模块
+// =============================
+const POWER_SAMPLES = {
+  full: {
+    name: "10kV大馈线完整系统",
+    description: "主干线长约3.2km，含3座配电站房、8台变压器、12组开关",
+    source: { id: "src1", name: "城东变10kV出线712", voltage: "10kV" },
+    substations: [
+      {
+        id: "sub1",
+        name: "阳光花园配电站房",
+        type: "box",
+        devices: [
+          { id: "s1_inCB",  type: "CB",   name: "进线断路器",   portDir: {in:"W", out:"E"} },
+          { id: "s1_ds1",   type: "DS",   name: "进线隔离开关", portDir: {in:"W", out:"E"} },
+          { id: "s1_bus",   type: "BUS",  name: "10kV母线",     portDir: {in:"W", out:"E"} },
+          { id: "s1_cb1",   type: "CB",   name: "1#出线断路器", portDir: {in:"W", out:"E"} },
+          { id: "s1_fu1",   type: "FU",   name: "1#变压器熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s1_tr1",   type: "TR",   name: "1#变压器 630kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s1_load1", type: "LOAD", name: "小区住宅I段",   capacity: "500kVA" },
+          { id: "s1_cb2",   type: "CB",   name: "2#出线断路器", portDir: {in:"W", out:"E"} },
+          { id: "s1_fu2",   type: "FU",   name: "2#变压器熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s1_tr2",   type: "TR",   name: "2#变压器 800kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s1_load2", type: "LOAD", name: "小区住宅II段",  capacity: "650kVA" },
+          { id: "s1_outDS", type: "DS",   name: "出线隔离开关", portDir: {in:"W", out:"E"} }
+        ],
+        internalEdges: [
+          ["s1_inCB", "s1_ds1"],
+          ["s1_ds1",  "s1_bus"],
+          ["s1_bus",  "s1_cb1"],
+          ["s1_cb1",  "s1_fu1"],
+          ["s1_fu1",  "s1_tr1"],
+          ["s1_tr1",  "s1_load1"],
+          ["s1_bus",  "s1_cb2"],
+          ["s1_cb2",  "s1_fu2"],
+          ["s1_fu2",  "s1_tr2"],
+          ["s1_tr2",  "s1_load2"],
+          ["s1_bus",  "s1_outDS"]
+        ]
+      },
+      {
+        id: "sub2",
+        name: "中心商务区配电站房",
+        type: "indoor",
+        devices: [
+          { id: "s2_inCB",  type: "CB",   name: "进线断路器",   portDir: {in:"W", out:"E"} },
+          { id: "s2_ds1",   type: "DS",   name: "进线隔离开关", portDir: {in:"W", out:"E"} },
+          { id: "s2_bus",   type: "BUS",  name: "10kV母线",     portDir: {in:"W", out:"E"} },
+          { id: "s2_cb1",   type: "CB",   name: "1#馈线断路器", portDir: {in:"W", out:"E"} },
+          { id: "s2_fu1",   type: "FU",   name: "1#变压器熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s2_tr1",   type: "TR",   name: "1#变压器 1250kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s2_load1", type: "LOAD", name: "商业中心A座",   capacity: "1000kVA" },
+          { id: "s2_cb2",   type: "CB",   name: "2#馈线断路器", portDir: {in:"W", out:"E"} },
+          { id: "s2_fu2",   type: "FU",   name: "2#变压器熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s2_tr2",   type: "TR",   name: "2#变压器 1000kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s2_load2", type: "LOAD", name: "商业中心B座",   capacity: "800kVA" },
+          { id: "s2_cb3",   type: "CB",   name: "3#馈线断路器", portDir: {in:"W", out:"E"} },
+          { id: "s2_fu3",   type: "FU",   name: "3#变压器熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s2_tr3",   type: "TR",   name: "3#变压器 800kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s2_load3", type: "LOAD", name: "办公区空调",   capacity: "650kVA" },
+          { id: "s2_outDS", type: "DS",   name: "出线隔离开关", portDir: {in:"W", out:"E"} }
+        ],
+        internalEdges: [
+          ["s2_inCB", "s2_ds1"],
+          ["s2_ds1",  "s2_bus"],
+          ["s2_bus",  "s2_cb1"],
+          ["s2_cb1",  "s2_fu1"],
+          ["s2_fu1",  "s2_tr1"],
+          ["s2_tr1",  "s2_load1"],
+          ["s2_bus",  "s2_cb2"],
+          ["s2_cb2",  "s2_fu2"],
+          ["s2_fu2",  "s2_tr2"],
+          ["s2_tr2",  "s2_load2"],
+          ["s2_bus",  "s2_cb3"],
+          ["s2_cb3",  "s2_fu3"],
+          ["s2_fu3",  "s2_tr3"],
+          ["s2_tr3",  "s2_load3"],
+          ["s2_bus",  "s2_outDS"]
+        ]
+      },
+      {
+        id: "sub3",
+        name: "科技工业园配电站房",
+        type: "outdoor",
+        devices: [
+          { id: "s3_inCB",  type: "CB",   name: "进线断路器",   portDir: {in:"W", out:"E"} },
+          { id: "s3_ds1",   type: "DS",   name: "进线隔离开关", portDir: {in:"W", out:"E"} },
+          { id: "s3_bus",   type: "BUS",  name: "10kV母线",     portDir: {in:"W", out:"E"} },
+          { id: "s3_cb1",   type: "CB",   name: "厂房A出线",   portDir: {in:"W", out:"E"} },
+          { id: "s3_fu1",   type: "FU",   name: "厂房A熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s3_tr1",   type: "TR",   name: "1#变 1600kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s3_load1", type: "LOAD", name: "生产厂房A",   capacity: "1300kVA" },
+          { id: "s3_cb2",   type: "CB",   name: "厂房B出线",   portDir: {in:"W", out:"E"} },
+          { id: "s3_fu2",   type: "FU",   name: "厂房B熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s3_tr2",   type: "TR",   name: "2#变 1250kVA", ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s3_load2", type: "LOAD", name: "生产厂房B",   capacity: "1000kVA" },
+          { id: "s3_cb3",   type: "CB",   name: "办公研发出线",portDir: {in:"W", out:"E"} },
+          { id: "s3_fu3",   type: "FU",   name: "办公研发熔断器", portDir: {in:"W", out:"E"} },
+          { id: "s3_tr3",   type: "TR",   name: "3#变 630kVA",  ratio: "10/0.4kV", portDir: {in:"N", out:"S"} },
+          { id: "s3_load3", type: "LOAD", name: "办公研发楼",   capacity: "500kVA" }
+        ],
+        internalEdges: [
+          ["s3_inCB", "s3_ds1"],
+          ["s3_ds1",  "s3_bus"],
+          ["s3_bus",  "s3_cb1"],
+          ["s3_cb1",  "s3_fu1"],
+          ["s3_fu1",  "s3_tr1"],
+          ["s3_tr1",  "s3_load1"],
+          ["s3_bus",  "s3_cb2"],
+          ["s3_cb2",  "s3_fu2"],
+          ["s3_fu2",  "s3_tr2"],
+          ["s3_tr2",  "s3_load2"],
+          ["s3_bus",  "s3_cb3"],
+          ["s3_cb3",  "s3_fu3"],
+          ["s3_fu3",  "s3_tr3"],
+          ["s3_tr3",  "s3_load3"]
+        ]
+      }
+    ],
+    // 主干线开关
+    lineSwitches: [
+      { id: "sw1", type: "CB", name: "主干线开关#1", position: 0.15 },
+      { id: "sw2", type: "DS", name: "主干线隔离开关#1", position: 0.35 },
+      { id: "sw3", type: "CB", name: "主干线开关#2", position: 0.55 },
+      { id: "sw4", type: "CB", name: "联络开关", position: 0.85, isTie: true }
+    ],
+    // 馈线支线负载
+    taps: [
+      { id: "tap1", name: "市政路灯变", afterSwitch: "sw1", type: "LOAD", capacity: "80kVA" },
+      { id: "tap2", name: "小型工厂分支", afterSwitch: "sw2", type: "TR", capacity: "315kVA" },
+      { id: "tap3", name: "临时施工变", afterSwitch: "sw3", type: "LOAD", capacity: "160kVA" }
+    ],
+    // 主干线连接序列
+    mainSequence: [
+      "src1",
+      "sw1",
+      "sub_s1",   // sub1入口
+      "sw2",
+      "sub_s2",   // sub2入口
+      "sw3",
+      "sub_s3",   // sub3入口
+      "sw4"
+    ]
+  },
+  medium: {
+    name: "10kV中型馈线系统",
+    description: "主干线长约2km，含2座配电站房、5台变压器、8组开关",
+    source: { id: "src1", name: "西站变10kV出线508", voltage: "10kV" },
+    substations: [
+      {
+        id: "sub1", name: "锦绣家园配电站房", type: "box",
+        devices: [
+          { id: "s1_inCB",  type: "CB",  name: "进线断路器",  portDir:{in:"W",out:"E"} },
+          { id: "s1_bus",   type: "BUS", name: "10kV母线",    portDir:{in:"W",out:"E"} },
+          { id: "s1_cb1",   type: "CB",  name: "1#出线",       portDir:{in:"W",out:"E"} },
+          { id: "s1_tr1",   type: "TR",  name: "1#变 500kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s1_load1", type: "LOAD",name: "住宅1#楼",    capacity:"400kVA" },
+          { id: "s1_cb2",   type: "CB",  name: "2#出线",       portDir:{in:"W",out:"E"} },
+          { id: "s1_tr2",   type: "TR",  name: "2#变 630kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s1_load2", type: "LOAD",name: "住宅2-3#楼",  capacity:"520kVA" },
+          { id: "s1_outCB", type: "CB",  name: "出线断路器",  portDir:{in:"W",out:"E"} }
+        ],
+        internalEdges: [
+          ["s1_inCB","s1_bus"],["s1_bus","s1_cb1"],["s1_cb1","s1_tr1"],["s1_tr1","s1_load1"],
+          ["s1_bus","s1_cb2"],["s1_cb2","s1_tr2"],["s1_tr2","s1_load2"],["s1_bus","s1_outCB"]
+        ]
+      },
+      {
+        id: "sub2", name: "商贸中心配电站房", type: "indoor",
+        devices: [
+          { id: "s2_inCB",  type: "CB",  name: "进线断路器",  portDir:{in:"W",out:"E"} },
+          { id: "s2_bus",   type: "BUS", name: "10kV母线",    portDir:{in:"W",out:"E"} },
+          { id: "s2_cb1",   type: "CB",  name: "商业出线",    portDir:{in:"W",out:"E"} },
+          { id: "s2_tr1",   type: "TR",  name: "1#变 800kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s2_load1", type: "LOAD",name: "商业裙楼",    capacity:"650kVA" },
+          { id: "s2_cb2",   type: "CB",  name: "办公出线",    portDir:{in:"W",out:"E"} },
+          { id: "s2_tr2",   type: "TR",  name: "2#变 630kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s2_load2", type: "LOAD",name: "写字楼",      capacity:"500kVA" },
+          { id: "s2_cb3",   type: "CB",  name: "备用出线",    portDir:{in:"W",out:"E"} },
+          { id: "s2_tr3",   type: "TR",  name: "备用变 500kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s2_load3", type: "LOAD",name: "备用负载",    capacity:"300kVA" }
+        ],
+        internalEdges: [
+          ["s2_inCB","s2_bus"],["s2_bus","s2_cb1"],["s2_cb1","s2_tr1"],["s2_tr1","s2_load1"],
+          ["s2_bus","s2_cb2"],["s2_cb2","s2_tr2"],["s2_tr2","s2_load2"],
+          ["s2_bus","s2_cb3"],["s2_cb3","s2_tr3"],["s2_tr3","s2_load3"]
+        ]
+      }
+    ],
+    lineSwitches: [
+      { id: "sw1", type: "CB", name: "出线开关", position: 0.1 },
+      { id: "sw2", type: "DS", name: "分段隔离开关", position: 0.45 },
+      { id: "sw3", type: "CB", name: "联络开关", position: 0.9, isTie: true }
+    ],
+    taps: [
+      { id: "tap1", name: "街道路灯", afterSwitch: "sw1", type: "LOAD", capacity: "50kVA" },
+      { id: "tap2", name: "加油站变", afterSwitch: "sw2", type: "LOAD", capacity: "200kVA" }
+    ],
+    mainSequence: ["src1","sw1","sub_s1","sw2","sub_s2","sw3"]
+  },
+  small: {
+    name: "10kV简化馈线系统",
+    description: "短馈线演示，含1座配电站房、2台变压器、4组开关",
+    source: { id: "src1", name: "北变10kV出线301", voltage: "10kV" },
+    substations: [
+      {
+        id: "sub1", name: "幸福里小区配电站房", type: "box",
+        devices: [
+          { id: "s1_inCB",  type: "CB",  name: "进线断路器",  portDir:{in:"W",out:"E"} },
+          { id: "s1_ds1",   type: "DS",  name: "进线刀闸",    portDir:{in:"W",out:"E"} },
+          { id: "s1_bus",   type: "BUS", name: "10kV母线",    portDir:{in:"W",out:"E"} },
+          { id: "s1_cb1",   type: "CB",  name: "1#出线断路器", portDir:{in:"W",out:"E"} },
+          { id: "s1_fu1",   type: "FU",  name: "1#变熔断器",  portDir:{in:"W",out:"E"} },
+          { id: "s1_tr1",   type: "TR",  name: "1#变 400kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s1_load1", type: "LOAD",name: "小区1期",     capacity:"320kVA" },
+          { id: "s1_cb2",   type: "CB",  name: "2#出线断路器", portDir:{in:"W",out:"E"} },
+          { id: "s1_fu2",   type: "FU",  name: "2#变熔断器",  portDir:{in:"W",out:"E"} },
+          { id: "s1_tr2",   type: "TR",  name: "2#变 500kVA", ratio:"10/0.4kV", portDir:{in:"N",out:"S"} },
+          { id: "s1_load2", type: "LOAD",name: "小区2期+商铺", capacity:"420kVA" }
+        ],
+        internalEdges: [
+          ["s1_inCB","s1_ds1"],["s1_ds1","s1_bus"],
+          ["s1_bus","s1_cb1"],["s1_cb1","s1_fu1"],["s1_fu1","s1_tr1"],["s1_tr1","s1_load1"],
+          ["s1_bus","s1_cb2"],["s1_cb2","s1_fu2"],["s1_fu2","s1_tr2"],["s1_tr2","s1_load2"]
+        ]
+      }
+    ],
+    lineSwitches: [
+      { id: "sw1", type: "CB", name: "电缆出线开关", position: 0.2 },
+      { id: "sw2", type: "DS", name: "终端刀闸", position: 0.7 }
+    ],
+    taps: [
+      { id: "tap1", name: "公用路灯", afterSwitch: "sw1", type: "LOAD", capacity: "30kVA" }
+    ],
+    mainSequence: ["src1","sw1","sub_s1","sw2"]
+  }
+};
+
+// =============================
+// ELK 图数据构建模块
+// =============================
+function buildELKGraph(sample) {
+  const children = [];
+  const edges = [];
+  const nodeMeta = {}; // 存储节点额外属性
+
+  // 1. 添加电源节点
+  children.push({
+    id: sample.source.id,
+    width: 120, height: 60,
+    layoutOptions: { 'org.eclipse.elk.nodeLabels.placement': 'INSIDE H_CENTER V_CENTER' }
+  });
+  nodeMeta[sample.source.id] = { kind: 'source', data: sample.source };
+
+  // 2. 添加主干线开关
+  sample.lineSwitches.forEach(sw => {
+    children.push({ id: sw.id, width: 60, height: 60 });
+    nodeMeta[sw.id] = { kind: 'lineSwitch', data: sw };
+  });
+
+  // 3. 配电站房（作为复合节点）
+  sample.substations.forEach(sub => {
+    const subChildren = [];
+    const subEdges = [];
+
+    sub.devices.forEach(dev => {
+      let w = 90, h = 70;
+      if (dev.type === 'BUS')  { w = 180; h = 32; }
+      if (dev.type === 'LOAD') { w = 130; h = 70; }
+      if (dev.type === 'TR')   { w = 110; h = 90; }
+      subChildren.push({ id: dev.id, width: w, height: h });
+      nodeMeta[dev.id] = { kind: 'device', data: dev, parent: sub.id };
+    });
+
+    sub.internalEdges.forEach(([s, t]) => {
+      subEdges.push({ id: `${sub.id}_e_${s}_${t}`, sources: [s], targets: [t] });
+    });
+
+    children.push({
+      id: sub.id,
+      children: subChildren,
+      edges: subEdges,
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '35',
+        'elk.layered.spacing.edgeNodeBetweenLayers': '20',
+        'elk.spacing.nodeNode': '20',
+        'elk.padding': '[top=40,left=20,bottom=20,right=20]',
+        'elk.nodeLabels.placement': 'OUTSIDE V_TOP H_CENTER'
+      },
+      labels: [{ text: sub.name }]
+    });
+    nodeMeta[sub.id] = { kind: 'substation', data: sub };
+
+    // 站房入口虚拟端口（用于ELK复合图）
+    const firstDev = sub.devices[0].id;
+    const lastDev  = (sub.internalEdges.filter(e => e[1] && nodeMeta[e[1]]).length ? sub.devices[sub.devices.length-1].id : null);
+    nodeMeta[`sub_${sub.id}`] = { 
+      kind: 'subRef', 
+      subId: sub.id, 
+      entryId: firstDev, 
+      exitId: lastDev,
+      data: sub
+    };
+  });
+
+  // 4. 支线负载节点
+  sample.taps.forEach(tap => {
+    children.push({ id: tap.id, width: 110, height: 65 });
+    nodeMeta[tap.id] = { kind: 'tap', data: tap };
+  });
+
+  // 5. 主干线连接边
+  const seq = sample.mainSequence;
+  for (let i = 0; i < seq.length - 1; i++) {
+    let from = seq[i], to = seq[i+1];
+    // 解析站房引用 -> 内部首个设备
+    if (from.startsWith('sub_')) from = nodeMeta[from].entryId;
+    if (to.startsWith('sub_'))   to   = nodeMeta[to].entryId;
+    edges.push({ id: `main_e_${i}`, sources: [from], targets: [to] });
+  }
+
+  // 6. 支线连接边（在对应开关之后分支）
+  sample.taps.forEach(tap => {
+    const idx = sample.mainSequence.indexOf(tap.afterSwitch);
+    const afterNode = sample.mainSequence[idx];
+    let from = afterNode;
+    if (from.startsWith('sub_')) from = nodeMeta[from].entryId;
+    edges.push({ id: `tap_e_${tap.id}`, sources: [from], targets: [tap.id] });
+  });
+
+  return {
+    id: 'root',
+    layoutOptions: {
+      'elk.algorithm': 'layered',
+      'elk.direction': 'RIGHT',
+      'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+      'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '110',
+      'elk.layered.spacing.edgeNodeBetweenLayers': '40',
+      'elk.spacing.nodeNode': '70',
+      'elk.spacing.edgeEdge': '20',
+      'elk.padding': '[top=50,left=50,bottom=50,right=50]',
+      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+      'elk.nodeSize.constraints': 'MINIMUM_SIZE',
+      'elk.nodeSize.minimum': '[width=80, height=60]'
+    },
+    children,
+    edges
+  };
+}
+
+// =============================
+// SVG 渲染模块
+// =============================
+const SVG_NS = "http://www.w3.org/2000/svg";
+let currentZoom = 1;
+let currentNodeMeta = {};
+
+function svgEl(tag, attrs = {}, parent = null) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function drawDeviceSymbol(svg, meta, x, y, w, h) {
+  const g = svgEl('g', { transform: `translate(${x},${y})` }, svg);
+  const { data, kind } = meta;
+  const type = kind === 'device' ? data.type : (kind === 'lineSwitch' ? data.type : kind);
+  
+  const cx = w/2, cy = h/2;
+
+  switch(type) {
+    case 'source': {
+      // 电源
+      svgEl('rect', { x:5, y:10, width:w-10, height:h-20, rx:8, fill:'#dbeafe', stroke:'#2563eb','stroke-width':2 }, g);
+      svgEl('text', { x:cx, y:cy-5, 'text-anchor':'middle', 'font-size':16, fill:'#1e40af','font-weight':'bold' }, g).textContent = '⚡';
+      svgEl('text', { x:cx, y:cy+12, 'text-anchor':'middle', 'font-size':9, fill:'#1e40af' }, g).textContent = data.voltage || '10kV';
+      svgEl('text', { x:cx, y:h-4, 'text-anchor':'middle', 'font-size':8.5, fill:'#475569','font-weight':600 }, g).textContent = data.name || '电源';
+      break;
+    }
+    case 'CB': { // 断路器
+      svgEl('circle', { cx:cx, cy:cy-4, r:14, fill:'white', stroke:'#059669','stroke-width':2 }, g);
+      svgEl('line', { x1:cx-14, y1:cy-4, x2:cx+14, y2:cy-4, stroke:'#059669','stroke-width':2 }, g);
+      svgEl('line', { x1:cx, y1:cy-18, x2:cx, y2:0, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('line', { x1:cx, y1:cy+10, x2:cx, y2:h, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('text', { x:cx, y:h-4, 'text-anchor':'middle', 'font-size':9, fill:'#047857','font-weight':600 }, g).textContent = data.name || 'CB';
+      break;
+    }
+    case 'DS': { // 隔离开关
+      svgEl('line', { x1:8, y1:cy, x2:w-8, y2:cy, stroke:'#0891b2','stroke-width':2 }, g);
+      svgEl('line', { x1:cx-4, y1:cy-14, x2:cx+10, y2:cy-2, stroke:'#0891b2','stroke-width':2.5 }, g);
+      svgEl('line', { x1:cx, y1:0, x2:cx, y2:cy, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('line', { x1:cx, y1:cy, x2:cx, y2:h, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('circle', { cx:cx-4, cy:cy-14, r:3, fill:'#0891b2' }, g);
+      svgEl('text', { x:cx, y:h-4, 'text-anchor':'middle', 'font-size':8.5, fill:'#0e7490','font-weight':600 }, g).textContent = data.name || 'DS';
+      break;
+    }
+    case 'BUS': { // 母线
+      svgEl('rect', { x:5, y:cy-8, width:w-10, height:16, rx:2, fill:'#bbf7d0', stroke:'#16a34a','stroke-width':2 }, g);
+      svgEl('text', { x:cx, y:cy+4, 'text-anchor':'middle', 'font-size':11, fill:'#166534','font-weight':'bold' }, g).textContent = '≡BUS';
+      svgEl('text', { x:cx, y:h-2, 'text-anchor':'middle', 'font-size':8.5, fill:'#475569' }, g).textContent = data.name || '';
+      break;
+    }
+    case 'FU': { // 熔断器
+      svgEl('rect', { x:15, y:cy-10, width:w-30, height:20, rx:3, fill:'#fee2e2', stroke:'#dc2626','stroke-width':1.8 }, g);
+      svgEl('text', { x:cx, y:cy+4, 'text-anchor':'middle', 'font-size':11, fill:'#991b1b','font-weight':'bold' }, g).textContent = 'F';
+      svgEl('line', { x1:cx, y1:0, x2:cx, y2:cy-10, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('line', { x1:cx, y1:cy+10, x2:cx, y2:h, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('text', { x:cx, y:h-2, 'text-anchor':'middle', 'font-size':8, fill:'#7f1d1d','font-weight':600 }, g).textContent = data.name || 'FU';
+      break;
+    }
+    case 'TR': { // 变压器
+      const r = Math.min(w, h) / 3.2;
+      svgEl('circle', { cx:cx-14, cy:cy, r:r, fill:'white', stroke:'#7c3aed','stroke-width':2 }, g);
+      svgEl('circle', { cx:cx+14, cy:cy, r:r, fill:'white', stroke:'#7c3aed','stroke-width':2 }, g);
+      svgEl('line', { x1:cx-14, y1:cy-r, x2:cx-14, y2:0, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('line', { x1:cx+14, y1:cy+r, x2:cx+14, y2:h, stroke:'#334155','stroke-width':1.5 }, g);
+      svgEl('text', { x:cx, y:cy+5, 'text-anchor':'middle', 'font-size':8, fill:'#5b21b6','font-weight':600 }, g).textContent = data.ratio || 'TR';
+      if (data.name) svgEl('text', { x:cx, y:h-2, 'text-anchor':'middle', 'font-size':7.5, fill:'#4c1d95' }, g).textContent = data.name;
+      break;
+    }
+    case 'LOAD':
+    case 'tap': {
+      const bg = kind === 'tap' ? '#fef3c7' : '#fce7f3';
+      const bd = kind === 'tap' ? '#d97706' : '#db2777';
+      const cl = kind === 'tap' ? '#92400e' : '#9d174d';
+      svgEl('rect', { x:8, y:8, width:w-16, height:h-16, rx:6, fill:bg, stroke:bd,'stroke-width':1.8 }, g);
+      svgEl('text', { x:cx, y:cy-5, 'text-anchor':'middle', 'font-size':14, fill:cl,'font-weight':'bold' }, g).textContent = kind === 'tap' ? '分' : 'L';
+      svgEl('text', { x:cx, y:cy+8, 'text-anchor':'middle', 'font-size':8.5, fill:cl,'font-weight':600 }, g).textContent = (data.capacity || '');
+      svgEl('text', { x:cx, y:h-4, 'text-anchor':'middle', 'font-size':8, fill:'#475569' }, g).textContent = data.name || '';
+      // 进线
+      svgEl('line', { x1:cx, y1:0, x2:cx, y2:8, stroke:'#334155','stroke-width':1.5 }, g);
+      break;
+    }
+    default: {
+      svgEl('rect', { x:2, y:2, width:w-4, height:h-4, rx:4, fill:'#f1f5f9', stroke:'#94a3b8' }, g);
+      svgEl('text', { x:cx, y:cy+4, 'text-anchor':'middle', 'font-size':10 }, g).textContent = data.name || type;
+    }
+  }
+  return g;
+}
+
+function drawSubstation(svg, subNode, meta) {
+  const g = svgEl('g', { transform: `translate(${subNode.x},${subNode.y})` }, svg);
+  const { data: sub } = meta;
+  
+  // 站房外框
+  const gradId = 'grad_' + sub.id;
+  const defs = svgEl('defs', {}, g);
+  const grad = svgEl('linearGradient', { id:gradId, x1:'0', y1:'0', x2:'0', y2:'1' }, defs);
+  svgEl('stop', { offset:'0%',   'stop-color':'#fffbeb' }, grad);
+  svgEl('stop', { offset:'100%', 'stop-color':'#fde68a' }, grad);
+
+  svgEl('rect', { 
+    x:0, y:0, width:subNode.width, height:subNode.height, rx:10, 
+    fill:`url(#${gradId})`, stroke:'#d97706','stroke-width':2.5
+  }, g);
+  
+  // 站房顶部标题栏
+  svgEl('rect', { 
+    x:0, y:0, width:subNode.width, height:28, rx:10, 
+    fill:'#f59e0b', stroke:'#b45309','stroke-width':1, 
+    'clip-path':`inset(0 0 ${subNode.height-28}px 0 round 10px)`
+  }, g);
+  svgEl('text', { 
+    x:subNode.width/2, y:18, 'text-anchor':'middle', 
+    'font-size':12, fill:'white','font-weight':'700'
+  }, g).textContent = `🏠 ${sub.name}`;
+  
+  const typeBadge = {box:'箱变', indoor:'户内', outdoor:'户外'}[sub.type] || '站房';
+  svgEl('text', { 
+    x:subNode.width-10, y:18, 'text-anchor':'end', 
+    'font-size':9, fill:'white', opacity:0.95
+  }, g).textContent = `[${typeBadge}]`;
+  
+  return { group: g, innerOffsetX: 0, innerOffsetY: 28 };
+}
+
+function drawEdge(svg, edge, nodePositions) {
+  if (!edge.sections || edge.sections.length === 0) return;
+  
+  edge.sections.forEach(sec => {
+    let d = '';
+    const start = sec.startPoint;
+    const end = sec.endPoint;
+    const points = [start, ...(sec.bendPoints || []), end];
+    
+    if (points.length === 2) {
+      d = `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
+    } else {
+      d = `M ${points[0].x} ${points[0].y}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const p0 = points[i-1], p1 = points[i], p2 = points[i+1];
+        const mx1 = (p0.x + p1.x)/2, my1 = (p0.y + p1.y)/2;
+        const mx2 = (p1.x + p2.x)/2, my2 = (p1.y + p2.y)/2;
+        d += ` L ${mx1} ${my1}`;
+        d += ` Q ${p1.x} ${p1.y} ${mx2} ${my2}`;
+      }
+      d += ` L ${end.x} ${end.y}`;
+    }
+    
+    svgEl('path', {
+      d: d, fill: 'none', stroke: '#475569', 'stroke-width': 2,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+      'data-edge': edge.id
+    }, svg);
+  });
+}
+
+function drawJunction(svg, x, y) {
+  svgEl('circle', { cx:x, cy:y, r:3.5, fill:'#f59e0b', stroke:'#b45309','stroke-width':1 }, svg);
+}
+
+// =============================
+// 配电站房内部布局计算
+// =============================
+async function layoutSubstation(elk, sub) {
+  const children = [];
+  const edges = [];
+  const meta = {};
+
+  sub.devices.forEach(dev => {
+    let w = 100, h = 80;
+    if (dev.type === 'BUS')  { w = 230; h = 40; }
+    if (dev.type === 'LOAD') { w = 140; h = 80; }
+    if (dev.type === 'TR')   { w = 130; h = 105; }
+    if (dev.type === 'FU')   { w = 85;  h = 72; }
+    if (dev.type === 'CB')   { w = 85;  h = 80; }
+    if (dev.type === 'DS')   { w = 80;  h = 80; }
+    children.push({ id: dev.id, width: w, height: h });
+    meta[dev.id] = { kind: 'device', data: dev, parent: sub.id };
+  });
+
+  sub.internalEdges.forEach(([s, t], idx) => {
+    edges.push({ id: `${sub.id}_e${idx}`, sources: [s], targets: [t] });
+  });
+
+  const graph = {
+    id: sub.id,
+    layoutOptions: {
+      'elk.algorithm': 'layered',
+      'elk.direction': 'DOWN',
+      'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+      'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '30',
+      'elk.spacing.nodeNode': '25',
+      'elk.padding': '[top=45,left=25,bottom=20,right=25]'
+    },
+    children, edges
+  };
+
+  const laidout = await elk.layout(graph);
+  return { node: laidout, meta };
+}
+
+// =============================
+// 核心渲染流程（两步布局：先站内后主网）
+// =============================
+async function renderSample(key) {
+  const sample = POWER_SAMPLES[key];
+  const loadingEl = document.getElementById('loading');
+  const statusEl = document.getElementById('layoutStatus');
+  
+  loadingEl.style.display = 'block';
+  statusEl.textContent = '正在构建ELK图数据...';
+  
+  // 更新统计
+  let stCount = sample.substations.length;
+  let swCount = sample.lineSwitches.length;
+  let trCount = 0, ndCount = 0;
+  sample.substations.forEach(s => {
+    swCount += s.devices.filter(d => d.type==='CB'||d.type==='DS').length;
+    trCount += s.devices.filter(d => d.type==='TR').length;
+    ndCount += s.devices.length;
+  });
+  ndCount += 1 + sample.lineSwitches.length + sample.taps.length + sample.substations.length;
+  document.getElementById('statStations').textContent = stCount;
+  document.getElementById('statSwitches').textContent = swCount;
+  document.getElementById('statTransformers').textContent = trCount;
+  document.getElementById('statNodes').textContent = ndCount;
+  
+  try {
+    const elk = new ELK();
+
+    // 步骤1：先布局每个配电站房内部
+    statusEl.textContent = '① 布局配电站房内部设备...';
+    const subLayouts = {};
+    for (const sub of sample.substations) {
+      const r = await layoutSubstation(elk, sub);
+      subLayouts[sub.id] = r;
+    }
+
+    // 步骤2：构建主干线顶层图（站房作为整体节点）
+    statusEl.textContent = '② 构建主干线顶层图...';
+    const topChildren = [];
+    const topEdges = [];
+    const topMeta = {};
+
+    // 电源点
+    topChildren.push({ id: sample.source.id, width: 150, height: 80 });
+    topMeta[sample.source.id] = { kind: 'source', data: sample.source };
+
+    // 主干线开关
+    sample.lineSwitches.forEach(sw => {
+      topChildren.push({ id: sw.id, width: 75, height: 80 });
+      topMeta[sw.id] = { kind: 'lineSwitch', data: sw };
+    });
+
+    // 配电站房（使用已布局的实际尺寸）
+    sample.substations.forEach(sub => {
+      const laid = subLayouts[sub.id].node;
+      const w = laid.width  || 380;
+      const h = laid.height || 280;
+      topChildren.push({ id: sub.id, width: w, height: h });
+      topMeta[sub.id] = { kind: 'substation', data: sub, layout: subLayouts[sub.id] };
+    });
+
+    // 支线节点
+    sample.taps.forEach(tap => {
+      topChildren.push({ id: tap.id, width: 130, height: 80 });
+      topMeta[tap.id] = { kind: 'tap', data: tap };
+    });
+
+    // sub_xxx 前缀 -> 实际站房 sub.id 的映射
+    //   例：mainSequence 中为 "sub_s1"，站房 devices[0].id="s1_inCB"，前缀 "s1" 匹配
+    const subPrefixMap = {};
+    sample.substations.forEach(sub => {
+      const firstId = sub.devices[0].id;            // e.g. "s1_inCB"
+      const prefix  = firstId.split('_')[0];        // e.g. "s1"
+      subPrefixMap['sub_' + prefix] = sub.id;       // "sub_s1" -> "sub1"
+      subPrefixMap[prefix]         = sub.id;        // fallback
+    });
+    function resolveId(x) {
+      if (!x.startsWith('sub_')) return x;
+      return subPrefixMap[x] || x.slice(4);
+    }
+
+    // 主干线边（连接站房整体节点）
+    const seq = sample.mainSequence;
+    for (let i = 0; i < seq.length - 1; i++) {
+      const from = resolveId(seq[i]);
+      const to   = resolveId(seq[i+1]);
+      topEdges.push({ id: `m_${i}`, sources: [from], targets: [to] });
+    }
+
+    // 支线分接边
+    sample.taps.forEach(tap => {
+      const from = resolveId(tap.afterSwitch);
+      topEdges.push({ id: `t_${tap.id}`, sources: [from], targets: [tap.id] });
+    });
+
+    // 步骤3：顶层主干线布局
+    statusEl.textContent = '③ ELK主干线布局 (Sugiyama分层算法)...';
+    const topGraph = {
+      id: 'root',
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.edgeRouting': 'ORTHOGONAL',
+        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+        'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '140',
+        'elk.layered.spacing.edgeNodeBetweenLayers': '40',
+        'elk.layered.spacing.baseValue': '15',
+        'elk.spacing.nodeNode': '80',
+        'elk.spacing.edgeEdge': '18',
+        'elk.padding': '[top=60,left=60,bottom=60,right=60]'
+      },
+      children: topChildren,
+      edges: topEdges
+    };
+
+    const laidout = await elk.layout(topGraph);
+
+    statusEl.textContent = '④ 绘制SVG单线图...';
+    drawResult(laidout, sample, topMeta, subLayouts);
+    
+    statusEl.textContent = `✅ 布局完成 - ${sample.name}`;
+  } catch(err) {
+    console.error(err);
+    statusEl.textContent = '❌ 布局失败: ' + err.message;
+  } finally {
+    loadingEl.style.display = 'none';
+  }
+}
+
+function buildELKGraphWithMeta(sample) {
+  const children = [];
+  const edges = [];
+  const nodeMeta = {};
+
+  // 电源
+  children.push({ id: sample.source.id, width: 140, height: 70 });
+  nodeMeta[sample.source.id] = { kind: 'source', data: sample.source };
+
+  // 主干线开关
+  sample.lineSwitches.forEach(sw => {
+    children.push({ id: sw.id, width: 70, height: 75 });
+    nodeMeta[sw.id] = { kind: 'lineSwitch', data: sw };
+  });
+
+  // 配电站房
+  sample.substations.forEach(sub => {
+    const subChildren = [];
+    const subEdges = [];
+
+    sub.devices.forEach(dev => {
+      let w = 100, h = 80;
+      if (dev.type === 'BUS')  { w = 220; h = 36; }
+      if (dev.type === 'LOAD') { w = 140; h = 80; }
+      if (dev.type === 'TR')   { w = 120; h = 100; }
+      if (dev.type === 'FU')   { w = 80,  h = 70; }
+      subChildren.push({ id: dev.id, width: w, height: h });
+      nodeMeta[dev.id] = { kind: 'device', data: dev, parent: sub.id };
+    });
+
+    sub.internalEdges.forEach(([s, t], idx) => {
+      subEdges.push({ id: `${sub.id}_e${idx}`, sources: [s], targets: [t] });
+    });
+
+    children.push({
+      id: sub.id,
+      children: subChildren,
+      edges: subEdges,
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': 'DOWN',
+        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '30',
+        'elk.spacing.nodeNode': '25',
+        'elk.padding': '[top=40,left=25,bottom=20,right=25]'
+      }
+    });
+    nodeMeta[sub.id] = { kind: 'substation', data: sub };
+    nodeMeta[`sub_${sub.id}`] = { 
+      kind: 'subRef', subId: sub.id, 
+      entryId: sub.devices[0].id,
+      data: sub
+    };
+  });
+
+  // 支线节点
+  sample.taps.forEach(tap => {
+    children.push({ id: tap.id, width: 120, height: 75 });
+    nodeMeta[tap.id] = { kind: 'tap', data: tap };
+  });
+
+  // 主干边
+  const seq = sample.mainSequence;
+  for (let i = 0; i < seq.length - 1; i++) {
+    let from = seq[i], to = seq[i+1];
+    const realFrom = from.startsWith('sub_') ? nodeMeta[from].entryId : from;
+    const realTo   = to.startsWith('sub_')   ? nodeMeta[to].entryId   : to;
+    edges.push({ id: `m_${i}`, sources: [realFrom], targets: [realTo] });
+  }
+
+  // 支线边
+  sample.taps.forEach(tap => {
+    let from = tap.afterSwitch;
+    if (from.startsWith('sub_')) from = nodeMeta[from].entryId;
+    edges.push({ id: `t_${tap.id}`, sources: [from], targets: [tap.id] });
+  });
+
+  return {
+    graph: {
+      id: 'root',
+      layoutOptions: {
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.edgeRouting': 'ORTHOGONAL',
+        'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+        'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+        'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '120',
+        'elk.layered.spacing.edgeNodeBetweenLayers': '35',
+        'elk.layered.spacing.baseValue': '15',
+        'elk.spacing.nodeNode': '70',
+        'elk.spacing.edgeEdge': '18',
+        'elk.spacing.labelLabel': '8',
+        'elk.padding': '[top=60,left=60,bottom=60,right=60]',
+        'elk.hierarchyHandling': 'INCLUDE_CHILDREN'
+      },
+      children, edges
+    },
+    meta: nodeMeta
+  };
+}
+
+function drawResult(root, sample, topMeta, subLayouts) {
+  const svg = document.getElementById('diagramCanvas');
+  svg.innerHTML = '';
+  
+  const padding = 80;
+  const w = (root.width  || 1400) + padding * 2;
+  const h = (root.height || 900)  + padding * 2;
+  svg.setAttribute('width',  w);
+  svg.setAttribute('height', h);
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  
+  const mainGroup = svgEl('g', { 
+    transform: `translate(${padding},${padding}) scale(${currentZoom})`,
+    id: 'mainTransform'
+  }, svg);
+
+  // 标题
+  const tg = svgEl('g', { transform:`translate(10, -30)` }, mainGroup);
+  svgEl('text', { x:0, y:0, 'font-size':18, fill:'#1e293b','font-weight':700 }, tg).textContent = sample.name;
+  svgEl('text', { x:0, y:22, 'font-size':12, fill:'#64748b' }, tg).textContent = sample.description + '  |  电压等级：' + sample.source.voltage;
+
+  // sub_xxx -> sub.id 映射（与布局时保持一致）
+  const subPrefixMap2 = {};
+  sample.substations.forEach(sub => {
+    const firstId = sub.devices[0].id;
+    const prefix  = firstId.split('_')[0];
+    subPrefixMap2['sub_' + prefix] = sub.id;
+  });
+  function resolveId2(x) {
+    if (!x.startsWith('sub_')) return x;
+    return subPrefixMap2[x] || x.slice(4);
+  }
+
+  // 底层：顶层主边（先画后画设备以保证设备在上层）
+  const edgeGroup = svgEl('g', { id: 'edgesLayer' }, mainGroup);
+  if (root.edges) {
+    root.edges.forEach(e => drawEdge(edgeGroup, e));
+    // 支线分接点
+    sample.taps.forEach(tap => {
+      const from = resolveId2(tap.afterSwitch);
+      const fromNode = root.children.find(c => c.id === from);
+      if (fromNode) {
+        drawJunction(edgeGroup, fromNode.x + fromNode.width, fromNode.y + fromNode.height/2);
+      }
+    });
+  }
+
+  // 上层：设备 / 配电站房
+  const devGroup = svgEl('g', { id: 'devicesLayer' }, mainGroup);
+
+  root.children.forEach(ch => {
+    if (ch.x == null) return;
+    const meta = topMeta[ch.id];
+    if (!meta) return;
+
+    if (meta.kind === 'substation') {
+      const sub = meta.data;
+      const subResult = subLayouts[sub.id];
+      const { node: subLayout, meta: subDevMeta } = subResult;
+      const W = ch.width, H = ch.height;
+
+      // 站房外框
+      const subG = svgEl('g', { transform: `translate(${ch.x},${ch.y})` }, devGroup);
+      const gradId = 'sg_' + sub.id;
+      const defs = svgEl('defs', {}, subG);
+      const grad = svgEl('linearGradient', { id:gradId, x1:'0', y1:'0', x2:'0', y2:'1' }, defs);
+      svgEl('stop', { offset:'0%',   'stop-color':'#fffbeb' }, grad);
+      svgEl('stop', { offset:'100%', 'stop-color':'#fde68a' }, grad);
+
+      svgEl('rect', { 
+        x:0, y:0, width:W, height:H, rx:12, 
+        fill:`url(#${gradId})`, stroke:'#d97706','stroke-width':2.8
+      }, subG);
+
+      // 顶部标题栏
+      const clipId = 'clip_' + sub.id;
+      const clip = svgEl('clipPath', { id: clipId }, defs);
+      svgEl('rect', { x:0, y:0, width:W, height:30, rx:12 }, clip);
+      const titleBarG = svgEl('g', { 'clip-path': `url(#${clipId})` }, subG);
+      svgEl('rect', { x:0, y:0, width:W, height:30, fill:'#f59e0b' }, titleBarG);
+
+      svgEl('text', { 
+        x:W/2, y:20, 'text-anchor':'middle', 
+        'font-size':13, fill:'white','font-weight':'700'
+      }, subG).textContent = `🏠 ${sub.name}`;
+      
+      const typeBadge = {box:'箱式变', indoor:'户内式', outdoor:'户外式'}[sub.type] || '站房';
+      svgEl('text', { 
+        x:W-12, y:20, 'text-anchor':'end', 
+        'font-size':10, fill:'white', opacity:0.95,'font-weight':600
+      }, subG).textContent = `[${typeBadge}]`;
+
+      // 站房内部边（底层）
+      const inEdgeG = svgEl('g', {}, subG);
+      if (subLayout.edges) subLayout.edges.forEach(e => drawEdge(inEdgeG, e));
+
+      // 站房内部设备（上层）
+      const inDevG = svgEl('g', {}, subG);
+      subLayout.children.forEach(dch => {
+        if (dch.x == null) return;
+        const dm = subDevMeta[dch.id];
+        if (dm) drawDeviceSymbol(inDevG, dm, dch.x, dch.y, dch.width, dch.height);
+      });
+
+      // 进出线箭头
+      svgEl('polygon', { points:`0,${H/2} -10,${H/2-6} -10,${H/2+6}`, fill:'#2563eb' }, subG);
+      // 找到该站房在 mainSequence 中的位置
+      const seqIdx = sample.mainSequence.findIndex(item => {
+        if (!item.startsWith('sub_')) return false;
+        return resolveId2(item) === sub.id;
+      });
+      if (seqIdx >= 0 && seqIdx < sample.mainSequence.length - 1) {
+        svgEl('polygon', { points:`${W},${H/2} ${W+10},${H/2-6} ${W+10},${H/2+6}`, fill:'#dc2626' }, subG);
+      }
+
+    } else {
+      drawDeviceSymbol(devGroup, meta, ch.x, ch.y, ch.width, ch.height);
+    }
+  });
+
+  setTimeout(() => {
+    const wrap = document.getElementById('canvasWrap');
+    wrap.scrollLeft = 0;
+  }, 50);
+}
+
+// =============================
+// 交互控制
+// =============================
+function runLayout() {
+  const key = document.getElementById('sampleSelect').value;
+  renderSample(key);
+}
+
+function setZoom(z) {
+  currentZoom = Math.max(0.3, Math.min(3, z));
+  document.getElementById('zoomLevel').textContent = Math.round(currentZoom * 100);
+  const t = document.getElementById('mainTransform');
+  if (t) {
+    const padding = 80;
+    t.setAttribute('transform', `translate(${padding},${padding}) scale(${currentZoom})`);
+  }
+}
+function zoomIn()  { setZoom(currentZoom + 0.15); }
+function zoomOut() { setZoom(currentZoom - 0.15); }
+function resetView() {
+  currentZoom = 1;
+  setZoom(1);
+  const wrap = document.getElementById('canvasWrap');
+  wrap.scrollLeft = 0; wrap.scrollTop = 0;
+}
+
+// 启动
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('sampleSelect').addEventListener('change', runLayout);
+  renderSample('full');
+});
+</script>
+</body>
+</html>
